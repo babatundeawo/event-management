@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+
+    match /events/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.registered == 0
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.description is string && request.resource.data.description.size() <= 2000
+        && request.resource.data.capacity is int && request.resource.data.capacity > 0 && request.resource.data.capacity <= 100000
+        && request.resource.data.price is number && request.resource.data.price >= 0
+        && request.resource.data.date is string && request.resource.data.time is string;
+      allow update: if signedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registered'])
+            && request.resource.data.registered >= 0
+            && request.resource.data.registered <= resource.data.capacity
+            && math.abs(request.resource.data.registered - resource.data.registered) == 1));
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      match /attendees/{uid} {
+        allow create: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow read: if signedIn() && (request.auth.uid == uid
+          || get(/databases/$(db)/documents/events/$(id)).data.ownerUid == request.auth.uid);
+      }
+    }
+
+    match /users/{uid}/tickets/{eventId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}
