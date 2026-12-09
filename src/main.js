@@ -1,6 +1,6 @@
 import './style.css';
 import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, sendEmailVerification } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, sendEmailVerification, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, runTransaction, addDoc, deleteDoc, getDocs, serverTimestamp, where } from 'firebase/firestore';
 import QRCode from 'qrcode';
 
@@ -20,7 +20,7 @@ function toast(m) {
   const t = $('#toast'); t.textContent = m; t.classList.add('show');
   clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('show'), 3500);
 }
-const errText = (e) => ({ 'auth/invalid-credential': 'Wrong email or password.', 'auth/email-already-in-use': 'That email already has an account. Try logging in.', 'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/invalid-email': 'That email address does not look right.', 'permission-denied': 'You do not have permission to do that.' }[e.code] || e.message || 'Something went wrong.');
+const errText = (e) => ({ 'auth/invalid-credential': 'Wrong email or password.', 'auth/email-already-in-use': 'That email already has an account. Try logging in.', 'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/invalid-email': 'That email address does not look right.', 'permission-denied': 'You do not have permission to do that.', 'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.', 'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.', 'auth/unauthorized-domain': 'This website address is not yet allowed in Firebase (Authentication > Settings > Authorized domains).' }[e.code] || e.message || 'Something went wrong.');
 
 function nav() {
   $('#nav').innerHTML = `<div class="bar"><a class="brand" href="#/">Gather</a><nav class="bar" style="padding:0" aria-label="Main"><a href="#/">Events</a>${user ? `<a href="#/tickets">My tickets</a><a href="#/manage">My events</a><a href="#/create">Create event</a><button class="link" id="out">Log out</button>` : `<a href="#/login">Log in</a>`}</nav></div>`;
@@ -91,7 +91,10 @@ function needLogin() {
 function login() {
   let mode = 'in';
   const draw = () => {
-    $('#app').innerHTML = `<div class="panel"><h1>${mode === 'in' ? 'Log in' : 'Create account'}</h1><form id="f">${mode === 'up' ? '<label for="n">Full name</label><input id="n" required autocomplete="name">' : ''}<label for="em">Email</label><input id="em" type="email" required autocomplete="email" inputmode="email"><label for="pw">Password</label><input id="pw" type="password" minlength="6" required autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}"><p><button class="btn" id="go">${mode === 'in' ? 'Log in' : 'Sign up'}</button></p></form><button class="link" id="sw">${mode === 'in' ? 'New here? Create an account' : 'Have an account? Log in'}</button></div>`;
+    $('#app').innerHTML = `<div class="panel"><h1>${mode === 'in' ? 'Log in' : 'Create account'}</h1><form id="f">${mode === 'up' ? '<label for="n">Full name</label><input id="n" required autocomplete="name">' : ''}<label for="em">Email</label><input id="em" type="email" required autocomplete="email" inputmode="email"><label for="pw">Password</label><input id="pw" type="password" minlength="6" required autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}"><p><button class="btn" id="go">${mode === 'in' ? 'Log in' : 'Sign up'}</button></p></form><p class="meta">or</p><p><button class="btn ghost" id="g" type="button">Continue with Google</button></p><button class="link" id="sw">${mode === 'in' ? 'New here? Create an account' : 'Have an account? Log in'}</button></div>`;
+    $('#g').onclick = async () => {
+      try { await signInWithPopup(auth, new GoogleAuthProvider()); location.hash = '#/'; } catch (e) { toast(errText(e)); }
+    };
     $('#sw').onclick = () => { mode = mode === 'in' ? 'up' : 'in'; draw(); };
     $('#f').onsubmit = async (ev) => {
       ev.preventDefault(); const b = $('#go'); b.disabled = true;

@@ -14,9 +14,10 @@ Firebase is Google's free service that stores this app's users and events. You o
 ## 3. Turn on login
 1. Left menu: **Build > Authentication > Get started**.
 2. Click **Email/Password**, switch **Enable** on, click **Save**.
-3. Open **Settings > Authorized domains > Add domain** and add `babatundeawo.github.io`.
+3. Click **Add new provider > Google**, switch **Enable** on, pick a support email, click **Save**.
+4. Open **Settings > Authorized domains > Add domain** and add `babatundeawo.github.io`.
 
-Without step 3 you will see the error `auth/unauthorized-domain`.
+Without step 3.4 you will see the error `auth/unauthorized-domain`.
 
 ## 4. Create the database
 1. Left menu: **Build > Firestore Database > Create database**.
@@ -42,7 +43,7 @@ Never commit a service account key or a `.env` file.
 3. Open the **Actions** tab and click **Deploy to GitHub Pages > Run workflow**. A green tick means it is live at https://babatundeawo.github.io/event-management/
 
 ## Common errors
-- `auth/unauthorized-domain`: add the domain in step 3.
+- `auth/unauthorized-domain`: add the domain in step 3.4.
 - `permission-denied`: the rules were not published (step 4.3).
 - Red cross in Actions about a missing secret: redo step 5.
 - Blank page: Pages Source is not set to GitHub Actions.
