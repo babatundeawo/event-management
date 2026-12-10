@@ -11,6 +11,8 @@ Create events, register in one tap and carry your ticket as a QR code.
 - Register and cancel, with duplicate registrations and overbooking blocked
 - QR code ticket with a ticket number, and an Email my ticket button
 - Organiser view with attendee list, CSV export and event deletion
+- A shareable link for every event, with WhatsApp and Copy link buttons
+- Add to Google Calendar button on every event
 - Installable on phones
 
 ## Tech stack

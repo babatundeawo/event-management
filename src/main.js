@@ -31,7 +31,7 @@ const seatsLeft = (e) => Math.max(0, e.capacity - (e.registered || 0));
 
 function card(e) {
   const past = e.date < today(), full = seatsLeft(e) === 0;
-  return `<article class="card"><span class="tag">${esc(e.category)}</span><h3>${esc(e.title)}</h3><p class="meta">${fmt(e.date)} at ${esc(e.time)}</p><p class="meta">${esc(e.venue)}, ${esc(e.city)}</p><p>${esc(e.description).slice(0, 140)}</p><p class="meta"><span class="tag ${e.price ? '' : 'free'}">${e.price ? 'Paid: ' + esc(e.price) : 'Free'}</span> &nbsp; Seats left: <strong>${seatsLeft(e)}</strong></p><div class="row">${past ? '<span class="meta">This event has ended</span>' : full ? '<button class="btn" disabled>Full</button>' : `<button class="btn" data-reg="${e.id}">${user ? 'Register' : 'Log in to register'}</button>`}</div></article>`;
+  return `<article class="card"><span class="tag">${esc(e.category)}</span><h3>${esc(e.title)}</h3><p class="meta">${fmt(e.date)} at ${esc(e.time)}</p><p class="meta">${esc(e.venue)}, ${esc(e.city)}</p><p>${esc(e.description).slice(0, 140)}</p><p class="meta"><span class="tag ${e.price ? '' : 'free'}">${e.price ? 'Paid: ' + esc(e.price) : 'Free'}</span> &nbsp; Seats left: <strong>${seatsLeft(e)}</strong></p><div class="row">${past ? '<span class="meta">This event has ended</span>' : full ? '<button class="btn" disabled>Full</button>' : `<button class="btn" data-reg="${e.id}">${user ? 'Register' : 'Log in to register'}</button>`}<a class="btn ghost" href="#/event/${e.id}">Details and share</a></div></article>`;
 }
 
 function home() {
@@ -80,6 +80,21 @@ async function cancel(id) {
     });
     toast('Registration cancelled.'); tickets();
   } catch (e) { toast(errText(e)); }
+}
+
+function eventView(id) {
+  if (!loaded) { $('#app').innerHTML = '<div class="skeleton"></div>'; return; }
+  const e = events.find((x) => x.id === id);
+  if (!e) { $('#app').innerHTML = '<div class="panel"><h1>Event not found</h1><p>It may have been deleted.</p><a class="btn" href="#/">See all events</a></div>'; return; }
+  const link = location.origin + location.pathname + '#/event/' + e.id;
+  const p2 = (n) => String(n).padStart(2, '0');
+  const ed = new Date(e.date + 'T' + e.time); ed.setHours(ed.getHours() + 2);
+  const start = e.date.replace(/-/g, '') + 'T' + e.time.replace(':', '') + '00';
+  const end = `${ed.getFullYear()}${p2(ed.getMonth() + 1)}${p2(ed.getDate())}T${p2(ed.getHours())}${p2(ed.getMinutes())}00`;
+  const gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + start + '/' + end + '&details=' + encodeURIComponent(e.description + '\n\n' + link) + '&location=' + encodeURIComponent(e.venue + ', ' + e.city);
+  const wa = 'https://wa.me/?text=' + encodeURIComponent(`${e.title} - ${fmt(e.date)} at ${e.time}, ${e.venue}, ${e.city}\n${link}`);
+  const past = e.date < today(), full = seatsLeft(e) === 0;
+  $('#app').innerHTML = `<div class="panel" style="max-width:720px"><a href="#/">&larr; All events</a><p><span class="tag">${esc(e.category)}</span></p><h1>${esc(e.title)}</h1><p class="meta">${fmt(e.date)} at ${esc(e.time)}</p><p class="meta">${esc(e.venue)}, ${esc(e.city)}</p><p style="white-space:pre-wrap">${esc(e.description)}</p><p class="meta"><span class="tag ${e.price ? '' : 'free'}">${e.price ? 'Paid: ' + esc(e.price) : 'Free'}</span> &nbsp; Seats left: <strong>${seatsLeft(e)}</strong></p><div class="row">${past ? '<span class="meta">This event has ended</span>' : full ? '<button class="btn" disabled>Full</button>' : `<button class="btn" data-reg="${e.id}">${user ? 'Register' : 'Log in to register'}</button>`}<a class="btn ghost" href="${gcal}" target="_blank" rel="noopener">Add to Google Calendar</a></div><h2>Share this event</h2><div class="row"><a class="btn ghost" href="${wa}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn ghost" data-copy="${esc(link)}">Copy link</button></div></div>`;
 }
 
 function needLogin() {
@@ -157,7 +172,9 @@ async function attendees(id) {
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
-  if (b.dataset.reg) register(b.dataset.reg);
+  if (b.dataset.copy) {
+    navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Link copied.'), () => toast('Could not copy. Copy the address from the browser bar instead.'));
+  } else if (b.dataset.reg) register(b.dataset.reg);
   else if (b.dataset.cancel) cancel(b.dataset.cancel);
   else if (b.dataset.att) attendees(b.dataset.att).catch((e) => toast(errText(e)));
   else if (b.dataset.del && confirm('Delete this event for everyone?')) {
@@ -168,11 +185,11 @@ document.addEventListener('click', async (ev) => {
 function route() {
   nav();
   const r = location.hash.replace('#/', '').split('/')[0];
-  ({ login, create, tickets, manage }[r] || home)();
+  ({ login, create, tickets, manage, event: () => eventView(location.hash.split('/')[2]) }[r] || home)();
   $('#app').focus({ preventScroll: true });
 }
 
-onSnapshot(query(collection(db, 'events'), orderBy('date')), (s) => { events = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded = true; list(); }, (e) => { loaded = true; toast(errText(e)); list(); });
+onSnapshot(query(collection(db, 'events'), orderBy('date')), (s) => { events = s.docs.map((d) => ({ id: d.id, ...d.data() })); loaded = true; list(); if (location.hash.startsWith('#/event/')) eventView(location.hash.split('/')[2]); }, (e) => { loaded = true; toast(errText(e)); list(); });
 onAuthStateChanged(auth, (u) => { user = u; route(); });
 addEventListener('hashchange', route);
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}));
